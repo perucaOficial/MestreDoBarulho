@@ -2929,16 +2929,56 @@ function mostrarEntrada() {
     feedback.textContent = 'Conectando à sala...'
 
     try {
-      const bytes = crypto.getRandomValues(new Uint8Array(32))
-      const token = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+      let data = null
+      let token = null
 
-      const { data, error } = await supabase.rpc('join_room', {
-        p_invite_code: codigo,
-        p_nickname: apelido,
-        p_session_token: token
-      })
+      const prefixo = 'mestre_barulho_participant_'
 
-      if (error) throw error
+      for (const chave of Object.keys(localStorage)) {
+        if (!chave.startsWith(prefixo)) continue
+
+        try {
+          const salvo = JSON.parse(localStorage.getItem(chave))
+
+          if (
+            !salvo?.token ||
+            salvo.nickname?.trim().toLowerCase() !== apelido.toLowerCase()
+          ) continue
+
+          const tentativa = await supabase.rpc('reconnect_room', {
+            p_invite_code: codigo,
+            p_nickname: apelido,
+            p_session_token: salvo.token
+          })
+
+          if (
+            !tentativa.error &&
+            tentativa.data?.length &&
+            tentativa.data[0].participant_id &&
+            tentativa.data[0].room_id
+          ) {
+            data = tentativa.data
+            token = salvo.token
+            break
+          }
+        } catch (erro) {
+          console.warn('Não foi possível recuperar esta participação:', erro)
+        }
+      }
+
+      if (!data) {
+        const bytes = crypto.getRandomValues(new Uint8Array(32))
+        token = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
+
+        const resposta = await supabase.rpc('join_room', {
+          p_invite_code: codigo,
+          p_nickname: apelido,
+          p_session_token: token
+        })
+
+        if (resposta.error) throw resposta.error
+        data = resposta.data
+      }
 
       if (!data || !data.length || !data[0].participant_id || !data[0].room_id) {
         throw new Error('O Supabase não retornou os dados da participação.')
