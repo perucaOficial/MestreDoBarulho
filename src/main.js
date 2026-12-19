@@ -3389,7 +3389,18 @@ async function mostrarSala(roomId, tipo, token, participantId = null) {
       if (error) throw error
       if (!data || data.room_status === 'closed') return
 
-      let reproducaoDiretaPresente = false
+      console.info('[DIAGNÓSTICO DA SALA]', {
+      tipo,
+      room_status: data?.room_status,
+      canais: data?.channels?.length ?? 0,
+      itens_musica: (data?.queue || []).filter(item => item.category === 'music').length,
+      itens_efeitos: (data?.queue || []).filter(item => item.category === 'effects').length,
+      efeitos_ativos: (data?.effect_states || []).filter(estado => estado.is_playing).length,
+      musicas_com_url: (data?.queue || []).filter(item => item.category === 'music' && item.signed_url).length,
+      efeitos_com_url: (data?.queue || []).filter(item => item.category === 'effects' && item.signed_url).length
+    })
+
+    let reproducaoDiretaPresente = false
       // Sincronização da reprodução direta nos dispositivos dos jogadores.
       if (tipo === 'player' && playerDiretoSala) {
         const { data: direto, error: erroDireto } = await supabase.rpc('get_room_direct_playback', {
