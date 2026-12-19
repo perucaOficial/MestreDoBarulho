@@ -845,6 +845,18 @@ function pararRenovacaoUrlsDaSala() {
       progressSlider.disabled = false
       await carregarFilaDaSala()
       statusSala.textContent = 'Retornando à fila musical.'
+
+      const { data: estadoDepois, error: erroConsulta } = await supabase.rpc('get_room_direct_playback', {
+        p_room_id: salaSelecionadaNaBiblioteca.room_id,
+        p_participant_id: null,
+        p_session_token: null
+      })
+
+      if (erroConsulta) throw erroConsulta
+
+      statusSala.textContent = estadoDepois?.track_id
+        ? 'DIAGNÓSTICO: registro direto ainda existe no banco.'
+        : 'DIAGNÓSTICO: registro direto apagado com sucesso.'
     } catch (error) {
       statusSala.textContent = 'Erro ao voltar à fila: ' + error.message
     }
@@ -1515,8 +1527,10 @@ function pararRenovacaoUrlsDaSala() {
         const faixa = faixas.find(f => f.id === itemAtual.track_id)
         playerTitle.textContent = faixa?.title || 'Música da mesa'
 
-        if (playerOficial.getAttribute('src') !== itemAtual.signed_url) {
+        if (playerOficial.src !== itemAtual.signed_url) {
           playerOficial.pause()
+          playerOficial.removeAttribute('src')
+          playerOficial.load()
           playerOficial.src = itemAtual.signed_url
           playerOficial.load()
 
